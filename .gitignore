@@ -1,0 +1,18 @@
+# Kredensial & konfigurasi lokal — JANGAN pernah di-commit
+config/config.local.php
+config/connection.local.php
+.env
+
+# Audit log runtime (dummy)
+storage/audit/*.jsonl
+storage/audit/*.log
+
+# CSV hasil export (jangan tersimpan di repo — berpotensi PII)
+*.csv
+
+# Dependency / OS
+vendor/
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
