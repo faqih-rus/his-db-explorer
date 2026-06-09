@@ -1,45 +1,62 @@
 #!/bin/bash
+set -euo pipefail
 
 echo "=================================="
 echo "HIS DB Explorer Docker Setup"
 echo "=================================="
 
-# Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+RED='\033[0;31m'
+NC='\033[0m'
 
-# Check if Docker is installed
+# Cek Docker terpasang
 if ! command -v docker &> /dev/null; then
-    echo "Error: Docker is not installed. Please install Docker first."
-    exit 1
+    echo -e "${RED}Error: Docker tidak terpasang.${NC}"; exit 1
 fi
 
-if ! command -v docker-compose &> /dev/null; then
-    echo "Error: Docker Compose is not installed. Please install Docker Compose first."
+# docker compose (v2) atau docker-compose (v1)
+if docker compose version &> /dev/null; then
+    DC="docker compose"
+elif command -v docker-compose &> /dev/null; then
+    DC="docker-compose"
+else
+    echo -e "${RED}Error: Docker Compose tidak terpasang.${NC}"; exit 1
+fi
+
+# Cek izin akses Docker daemon
+if ! docker info &> /dev/null; then
+    echo -e "${RED}Error: Tidak bisa mengakses Docker daemon (Permission denied).${NC}"
+    echo "Jalankan: sudo usermod -aG docker \$USER && newgrp docker"
+    echo "Lalu logout/login dan ulangi skrip ini."
     exit 1
 fi
 
 echo -e "${BLUE}Step 1: Building Docker images...${NC}"
-docker-compose build --no-cache
+$DC build --no-cache
 
 echo -e "${BLUE}Step 2: Starting containers...${NC}"
-docker-compose up -d
+$DC up -d
 
 echo -e "${BLUE}Step 3: Waiting for services to be ready...${NC}"
-sleep 5
+# Tunggu MySQL benar-benar siap (bukan sekadar sleep)
+echo "Menunggu MySQL..."
+until $DC exec -T mysql mysqladmin ping -h localhost --silent &> /dev/null; do
+    sleep 2
+done
+echo "MySQL siap."
 
 echo -e "${BLUE}Step 4: Installing composer dependencies...${NC}"
-docker-compose exec -T app composer install
+$DC exec -T app composer install
 
 echo -e "${BLUE}Step 5: Generating application key...${NC}"
-docker-compose exec -T app php artisan key:generate
+$DC exec -T app php artisan key:generate
 
-echo -e "${BLUE}Step 6: Creating storage directories...${NC}"
-docker-compose exec -T app php artisan storage:link
+echo -e "${BLUE}Step 6: Creating storage link...${NC}"
+$DC exec -T app php artisan storage:link
 
 echo -e "${BLUE}Step 7: Running database migrations...${NC}"
-docker-compose exec -T app php artisan migrate --seed
+$DC exec -T app php artisan migrate --seed --force
 
 echo ""
 echo -e "${GREEN}=================================="
@@ -59,9 +76,9 @@ echo "  Password: laravel_password"
 echo "  Database: his_db_explorer"
 echo ""
 echo -e "${BLUE}Useful Commands:${NC}"
-echo "  View logs:        docker-compose logs -f"
-echo "  Stop services:    docker-compose down"
-echo "  MySQL shell:      docker-compose exec mysql mysql -u laravel_user -p"
-echo "  PHP shell:        docker-compose exec app bash"
-echo "  Artisan command:  docker-compose exec app php artisan {command}"
+echo "  View logs:        $DC logs -f"
+echo "  Stop services:    $DC down"
+echo "  MySQL shell:      $DC exec mysql mysql -u laravel_user -p"
+echo "  PHP shell:        $DC exec app bash"
+echo "  Artisan command:  $DC exec app php artisan {command}"
 echo ""
