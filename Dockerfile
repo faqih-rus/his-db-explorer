@@ -23,10 +23,7 @@ RUN docker-php-ext-install \
     mbstring \
     xml \
     zip \
-    bcmath \
-    ctype \
-    fileinfo \
-    tokenizer
+    bcmath  
 
 # Install additional useful extensions
 RUN pecl install redis && docker-php-ext-enable redis
